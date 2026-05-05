@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今天到底吃什么</title>
+<style>
+  :root {
+    --bg: #f0f5ff;
+    --card: #ffffff;
+    --primary: #2563eb;
+    --primary-light: #3b82f6;
+    --secondary: #bfdbfe;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --radius: 12px;
+    --shadow: 0 4px 20px rgba(37,99,235,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── 顶栏 ── */
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 0 24px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(37,99,235,0.3);
+  }
+  header h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: 1px; }
+  #btn-panel-toggle {
+    background: rgba(255,255,255,0.25);
+    border: none;
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.2s;
+  }
+  #btn-panel-toggle:hover { background: rgba(255,255,255,0.38); }
+
+  /* ── 侧边历史面板 ── */
+  #side-panel {
+    position: fixed;
+    top: 0; right: -420px;
+    width: 420px;
+    height: 100vh;
+    background: var(--card);
+    box-shadow: -4px 0 24px rgba(0,0,0,0.12);
+    z-index: 200;
+    transition: right 0.35s cubic-bezier(.4,0,.2,1);
+    display: flex;
+    flex-direction: column;
+  }
+  #side-panel.open { right: 0; }
+  #side-panel-header {
+    background: var(--primary);
+    color: #fff;
+    padding: 18px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #side-panel-header h2 { font-size: 1rem; }
+  #btn-panel-close { background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1; }
+  #side-panel-body { flex: 1; overflow-y: auto; padding: 16px; }
+  .panel-section h3 { font-size: 0.9rem; color: var(--muted); margin: 12px 0 8px; text-transform: uppercase; letter-spacing: 1px; }
+
+  /* 餐厅小卡片（侧边栏用） */
+  .mini-card {
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .mini-card .mc-info { flex: 1; min-width: 0; }
+  .mini-card .mc-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-card .mc-meta { font-size: 0.75rem; color: var(--muted); }
+  .mini-card .mc-actions button {
+    background: none; border: none; cursor: pointer; font-size: 1rem; padding: 2px 4px;
+    color: var(--muted); transition: color 0.15s;
+  }
+  .mini-card .mc-actions button:hover { color: var(--primary); }
+  .history-item {
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 9px 12px;
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+  }
+  .history-item .hi-name { font-weight: 600; }
+  .history-item .hi-time { color: var(--muted); font-size: 0.75rem; }
+
+  /* ── 遮罩层 ── */
+  #overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 150; }
+  #overlay.show { display: block; }
+
+  /* ── 主内容 ── */
+  main {
+    max-width: 680px;
+    margin: 40px auto;
+    padding: 0 20px 80px;
+  }
+
+  /* ── 卡片 ── */
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 28px 32px;
+    margin-bottom: 24px;
+  }
+  .card h2 { font-size: 1.1rem; margin-bottom: 18px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+  .card h2 .stage-badge {
+    background: var(--primary);
+    color: #fff;
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+
+  /* ── 表单元素 ── */
+  label { font-size: 0.88rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  input[type=text], select, textarea {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    background: var(--bg);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type=text]:focus, select:focus, textarea:focus { border-color: var(--primary); }
+  .form-row { display: grid; gap: 14px; margin-bottom: 14px; }
+  .form-row.cols-2 { grid-template-columns: 1fr 1fr; }
+  .form-row.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* ── 按钮 ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 22px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-light); }
+  .btn-secondary { background: var(--secondary); color: #1e40af; }
+  .btn-secondary:hover { background: #93c5fd; }
+  .btn-ghost { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
+  .btn-ghost:hover { background: #eff6ff; }
+  .btn-danger { background: #ff4d4f; color: #fff; }
+  .btn-danger:hover { background: #ff7070; }
+  .btn-sm { padding: 6px 14px; font-size: 0.83rem; }
+
+  /* ── 星星评分 ── */
+  .stars { display: flex; gap: 4px; }
+  .stars span {
+    font-size: 1.6rem;
+    cursor: pointer;
+    color: #ddd;
+    transition: color 0.15s, transform 0.1s;
+    line-height: 1;
+    user-select: none;
+  }
+  .stars span.lit { color: #f59e0b; }
+  .stars span:hover { transform: scale(1.2); }
+
+  /* ── 餐厅列表（主区域）── */
+  #restaurant-list { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .r-card {
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .r-card .r-info { flex: 1; min-width: 0; }
+  .r-card .r-name { font-weight: 700; font-size: 0.97rem; }
+  .r-card .r-meta { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+  .r-card .r-stars { color: var(--secondary); font-size: 0.85rem; }
+  .r-card .r-actions { display: flex; gap: 6px; }
+
+  /* ── Stage2 筛选 ── */
+  .filter-group { margin-bottom: 20px; }
+  .filter-group p { font-weight: 600; margin-bottom: 10px; }
+  .chip-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1.5px solid var(--border);
+    font-size: 0.85rem;
+    cursor: pointer;
+    background: var(--card);
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .chip.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* ── Stage3 随机结果 ── */
+  #result-card {
+    display: none;
+    text-align: center;
+    padding: 40px 28px;
+  }
+  #result-card .res-emoji { font-size: 4rem; margin-bottom: 12px; animation: bounce 0.5s; }
+  #result-card .res-name { font-size: 2rem; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+  #result-card .res-meta { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+  .spin-overlay { display: none; position: absolute; inset: 0; background: var(--card); border-radius: var(--radius); align-items: center; justify-content: center; flex-direction: column; gap: 14px; font-size: 1.1rem; font-weight: 600; color: var(--primary); z-index: 10; }
+  .spin-overlay.active { display: flex; }
+  .spinner { width: 40px; height: 40px; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #stage3-wrap { position: relative; }
+
+  /* ── 步骤指示 ── */
+  .steps { display: flex; gap: 0; margin-bottom: 32px; }
+  .step { flex: 1; text-align: center; position: relative; }
+  .step:not(:last-child)::after { content:''; position: absolute; top: 16px; left: 60%; width: 80%; height: 2px; background: var(--border); z-index: 0; }
+  .step.done:not(:last-child)::after { background: var(--primary); }
+  .step-dot { width: 32px; height: 32px; border-radius: 50%; background: var(--border); color: var(--muted); font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; position: relative; z-index: 1; transition: all 0.3s; }
+  .step.active .step-dot { background: var(--primary); color: #fff; box-shadow: 0 0 0 4px rgba(37,99,235,0.2); }
+  .step.done .step-dot { background: var(--primary); color: #fff; }
+  .step-label { font-size: 0.72rem; color: var(--muted); margin-top: 5px; }
+  .step.active .step-label { color: var(--primary); font-weight: 600; }
+
+  /* ── 空状态 ── */
+  .empty-state { text-align: center; color: var(--muted); padding: 30px 0; font-size: 0.9rem; }
+
+  /* ── Modal 编辑 ── */
+  #edit-modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 300; align-items: center; justify-content: center; }
+  #edit-modal-bg.show { display: flex; }
+  #edit-modal { background: #fff; border-radius: var(--radius); padding: 28px; width: 90%; max-width: 460px; box-shadow: 0 8px 40px rgba(0,0,0,0.2); }
+  #edit-modal h3 { font-size: 1.05rem; margin-bottom: 18px; color: var(--primary); }
+
+  /* ── 进度说明文字 ── */
+  .hint { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+
+  /* 滚动条美化 */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+
+  @media(max-width: 520px) {
+    .card { padding: 20px 16px; }
+    .form-row.cols-3 { grid-template-columns: 1fr 1fr; }
+    #side-panel { width: 100vw; }
+    main { margin-top: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── 顶栏 ── -->
+<header>
+  <h1>🍜 今天到底吃什么</h1>
+  <button id="btn-panel-toggle" onclick="togglePanel()">📋 菜单 &amp; 历史</button>
+</header>
+
+<!-- ── 遮罩 ── -->
+<div id="overlay" onclick="closePanel()"></div>
+
+<!-- ── 侧边面板 ── -->
+<div id="side-panel">
+  <div id="side-panel-header">
+    <h2>📋 我的菜单 &amp; 历史记录</h2>
+    <button id="btn-panel-close" onclick="closePanel()">✕</button>
+  </div>
+  <div id="side-panel-body">
+    <div class="panel-section">
+      <h3>🍽 餐厅列表</h3>
+      <div id="panel-restaurant-list"><div class="empty-state">暂无餐厅</div></div>
+    </div>
+    <div class="panel-section">
+      <h3>🕐 最近随机记录</h3>
+      <div id="panel-history-list"><div class="empty-state">暂无记录</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 编辑 Modal ── -->
+<div id="edit-modal-bg">
+  <div id="edit-modal">
+    <h3>✏️ 编辑餐厅</h3>
+    <input type="hidden" id="edit-rid">
+    <div class="form-row">
+      <div>
+        <label>餐厅名称 *</label>
+        <input type="text" id="edit-name" placeholder="餐厅名称">
+      </div>
+    </div>
+    <div class="form-row cols-2">
+      <div>
+        <label>菜品类别</label>
+        <select id="edit-category" onchange="handleCategorySelect('edit')">
+          <option value="">不限</option>
+        </select>
+        <div id="edit-custom-cat-wrap" style="display:none;margin-top:6px;gap:6px">
+          <input type="text" id="edit-custom-cat-input" placeholder="输入新类别名称" style="flex:1" onkeydown="if(event.key==='Enter')saveCustomCategory('edit')">
+          <button class="btn btn-primary btn-sm" onclick="saveCustomCategory('edit')">确认</button>
+        </div>
+      </div>
+      <div>
+        <label>相对距离</label>
+        <select id="edit-distance">
+          <option value="">不限</option>
+          <option value="近">近（1公里内）</option>
+          <option value="中">中（1-3公里）</option>
+          <option value="远">远（3公里外）</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div>
+        <label>人均预算</label>
+        <select id="edit-budget">
+          <option value="">不限</option>
+          <option value="日常">日常</option>
+          <option value="来点好的">来点好的</option>
+          <option value="真得狠狠奖励自己了">真得狠狠奖励自己了</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div>
+        <label>喜欢程度</label>
+        <div class="stars" id="edit-stars">
+          <span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span>
+        </div>
+        <input type="hidden" id="edit-rating" value="3">
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:18px;justify-content:flex-end">
+      <button class="btn btn-ghost btn-sm" onclick="closeEditModal()">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 主内容 ── -->
+<main>
+
+  <!-- 步骤指示 -->
+  <div class="steps" id="steps">
+    <div class="step active" id="step-1">
+      <div class="step-dot">1</div>
+      <div class="step-label">建立菜单</div>
+    </div>
+    <div class="step" id="step-2">
+      <div class="step-dot">2</div>
+      <div class="step-label">筛选排除</div>
+    </div>
+    <div class="step" id="step-3">
+      <div class="step-dot">3</div>
+      <div class="step-label">随机决定</div>
+    </div>
+  </div>
+
+  <!-- ── Stage 0: 用户登录 ── -->
+  <div id="stage-login" class="card">
+    <h2>👋 你好，你是谁？</h2>
+    <label>输入你的专属 ID</label>
+    <div style="display:flex;gap:10px;margin-top:8px">
+      <input type="text" id="user-id-input" placeholder="例如：小明" style="flex:1" onkeydown="if(event.key==='Enter')loginUser()">
+      <button class="btn btn-primary" onclick="loginUser()">出发 🚀</button>
+    </div>
+    <p class="hint">已有账户会自动加载你的餐厅列表；新用户将自动注册。</p>
+  </div>
+
+  <!-- ── Stage 1: 餐厅管理 ── -->
+  <div id="stage1" class="card" style="display:none">
+    <h2><span class="stage-badge">Stage 1</span>我的备选餐厅</h2>
+
+    <!-- 添加餐厅表单 -->
+    <div style="background:#eff6ff;border-radius:10px;padding:18px;margin-bottom:18px;border:1.5px dashed #93c5fd">
+      <p style="font-weight:600;margin-bottom:14px;color:var(--primary)">➕ 添加餐厅</p>
+      <div class="form-row">
+        <div>
+          <label>餐厅名称 *</label>
+          <input type="text" id="add-name" placeholder="输入餐厅名称">
+        </div>
+      </div>
+      <div class="form-row cols-2">
+        <div>
+          <label>菜品类别</label>
+          <select id="add-category" onchange="handleCategorySelect('add')">
+            <option value="">不限</option>
+          </select>
+          <div id="add-custom-cat-wrap" style="display:none;margin-top:6px;gap:6px">
+            <input type="text" id="add-custom-cat-input" placeholder="输入新类别名称" style="flex:1" onkeydown="if(event.key==='Enter')saveCustomCategory('add')">
+            <button class="btn btn-primary btn-sm" onclick="saveCustomCategory('add')">确认</button>
+          </div>
+        </div>
+        <div>
+          <label>相对距离</label>
+          <select id="add-distance">
+            <option value="">不限</option>
+            <option value="近">近（1公里内）</option>
+            <option value="中">中（1-3公里）</option>
+            <option value="远">远（3公里外）</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row cols-2">
+        <div>
+          <label>人均预算</label>
+          <select id="add-budget">
+            <option value="">不限</option>
+            <option value="日常">日常</option>
+            <option value="来点好的">来点好的</option>
+            <option value="真得狠狠奖励自己了">真得狠狠奖励自己了</option>
+          </select>
+        </div>
+        <div>
+          <label>喜欢程度</label>
+          <div class="stars" id="add-stars">
+            <span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span>
+          </div>
+          <input type="hidden" id="add-rating" value="3">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:12px">
+        <button class="btn btn-primary" onclick="addRestaurant()">添加 ✓</button>
+      </div>
+    </div>
+
+    <!-- 批量添加 -->
+    <details style="margin-bottom:18px;border:1.5px solid var(--border);border-radius:10px;overflow:hidden">
+      <summary style="padding:12px 16px;cursor:pointer;font-weight:600;font-size:0.9rem;background:var(--bg);list-style:none;display:flex;align-items:center;gap:6px;user-select:none">📋 批量添加</summary>
+      <div style="padding:14px 16px;border-top:1px solid var(--border)">
+        <p style="font-size:0.82rem;color:var(--muted);margin-bottom:8px">格式：<code style="background:#f4f4f4;padding:1px 6px;border-radius:4px;font-size:0.8rem">餐厅名/类别/距离/预算/星级</code>，每行一条，后四项可省略<br>距离：近 / 中 / 远 &nbsp;｜&nbsp; 预算：日常 / 来点好的 / 真得狠狠奖励自己了 &nbsp;｜&nbsp; 星级：1-5</p>
+        <textarea id="bulk-input" rows="5" placeholder="饺子馆/面/中/日常/3&#10;兰州拉面/面/近/日常/4&#10;沙县小吃"></textarea>
+        <button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="addBulk()">批量添加</button>
+      </div>
+    </details>
+
+    <!-- 餐厅列表 -->
+    <div id="restaurant-list"></div>
+
+    <div style="margin-top:20px;display:flex;justify-content:flex-end">
+      <button class="btn btn-secondary" onclick="goStage2()" id="btn-to-stage2">开始筛选 →</button>
+    </div>
+  </div>
+
+  <!-- ── Stage 2: 筛选 ── -->
+  <div id="stage2" class="card" style="display:none">
+    <h2><span class="stage-badge">Stage 2</span>今天的条件</h2>
+
+    <div class="filter-group">
+      <p>🚫 有什么今天不想吃的？（可多选）</p>
+      <div class="chip-group" id="filter-category"></div>
+    </div>
+
+    <div class="filter-group">
+      <p>🚶 今天最远能去多远？</p>
+      <div class="chip-group" id="filter-distance">
+        <div class="chip" data-v="" onclick="selectSingle(this,'filter-distance')">不限</div>
+        <div class="chip" data-v="近" onclick="selectSingle(this,'filter-distance')">近（1公里内）</div>
+        <div class="chip" data-v="近,中" onclick="selectSingle(this,'filter-distance')">中（3公里内）</div>
+        <div class="chip" data-v="近,中,远" onclick="selectSingle(this,'filter-distance')">再远也行</div>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <p>💰 本次预算？</p>
+      <div class="chip-group" id="filter-budget">
+        <div class="chip" data-v="" onclick="selectSingle(this,'filter-budget')">不限</div>
+        <div class="chip" data-v="日常" onclick="selectSingle(this,'filter-budget')">日常</div>
+        <div class="chip" data-v="日常,来点好的" onclick="selectSingle(this,'filter-budget')">来点好的（含日常）</div>
+        <div class="chip" data-v="日常,来点好的,真得狠狠奖励自己了" onclick="selectSingle(this,'filter-budget')">今天就要奖励自己！</div>
+      </div>
+    </div>
+
+    <p id="filter-count" class="hint" style="margin-bottom:16px"></p>
+
+    <div style="display:flex;justify-content:space-between">
+      <button class="btn btn-ghost btn-sm" onclick="goStage1()">← 返回</button>
+      <button class="btn btn-secondary" onclick="goStage3()">开始随机 🎲</button>
+    </div>
+  </div>
+
+  <!-- ── Stage 3: 随机 ── -->
+  <div id="stage3" class="card" style="display:none">
+    <h2><span class="stage-badge">Stage 3</span>命运之轮</h2>
+    <div id="stage3-wrap">
+      <div class="spin-overlay" id="spin-overlay">
+        <div class="spinner"></div>
+        <span>正在选择中…</span>
+      </div>
+      <div id="result-card">
+        <div class="res-emoji" id="res-emoji">🍽</div>
+        <div class="res-name" id="res-name">—</div>
+        <div class="res-meta" id="res-meta"></div>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+          <button class="btn btn-ghost" onclick="reroll()">🔄 不想吃，再来一次</button>
+          <button class="btn btn-primary" onclick="confirmChoice()">✅ 就吃这个！</button>
+        </div>
+      </div>
+      <div id="no-candidates" style="display:none;text-align:center;padding:40px 0;color:var(--muted)">
+        <p style="font-size:2rem">😅</p>
+        <p style="margin-top:10px">筛选后没有符合条件的餐厅了…<br>请放宽条件或先去添加更多餐厅。</p>
+        <button class="btn btn-ghost btn-sm" style="margin-top:16px" onclick="goStage2()">← 调整条件</button>
+      </div>
+    </div>
+
+    <div style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">
+      <button class="btn btn-ghost btn-sm" onclick="goStage2()">← 调整条件</button>
+      <button class="btn btn-ghost btn-sm" onclick="goStage1()">🏠 回到菜单管理</button>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ════════════════════════════════════════════════
+//  全局状态
+// ════════════════════════════════════════════════
+const BUILTIN_CATEGORIES = [
+  '白人饭','法菜','意大利菜','西班牙菜','广东菜',
+  '粉','面','饭','粥','江浙菜',
+  '火锅','麻辣烫','东北菜'
+];
+
+let currentUser = null;
+let restaurants = [];   // 全量列表
+let candidates = [];    // 筛选后列表
+let rejectList = [];    // 本轮已拒绝
+let currentResult = null;
+
+// ════════════════════════════════════════════════
+//  类别下拉（含自定义类别，从服务端加载）
+// ════════════════════════════════════════════════
+async function loadCategories() {
+  let custom = [];
+  try {
+    const res = await fetch('/api/categories');
+    const data = await res.json();
+    custom = data.map(c => c.name);
+  } catch(e) {}
+  const allCats = [...BUILTIN_CATEGORIES, ...custom.filter(n => !BUILTIN_CATEGORIES.includes(n))];
+  ['add-category','edit-category'].forEach(id => {
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    while(sel.options.length > 1) sel.remove(1);
+    allCats.forEach(c => sel.add(new Option(c, c)));
+    sel.add(new Option('＋ 添加自定义类别…', '__custom__'));
+    if (cur && cur !== '__custom__') sel.value = cur;
+  });
+}
+loadCategories();
+
+// ════════════════════════════════════════════════
+//  侧边面板
+// ════════════════════════════════════════════════
+function togglePanel() {
+  document.getElementById('side-panel').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('show');
+}
+function closePanel() {
+  document.getElementById('side-panel').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+}
+
+// ════════════════════════════════════════════════
+//  星星评分组件
+// ════════════════════════════════════════════════
+function initStars(containerId, hiddenId, initVal = 3) {
+  const container = document.getElementById(containerId);
+  const hidden = document.getElementById(hiddenId);
+  function setVal(v) {
+    hidden.value = v;
+    container.querySelectorAll('span').forEach(s => {
+      s.classList.toggle('lit', parseInt(s.dataset.v) <= v);
+    });
+  }
+  container.querySelectorAll('span').forEach(s => {
+    s.addEventListener('click', () => setVal(parseInt(s.dataset.v)));
+    s.addEventListener('mouseover', () => {
+      container.querySelectorAll('span').forEach(ss => {
+        ss.classList.toggle('lit', parseInt(ss.dataset.v) <= parseInt(s.dataset.v));
+      });
+    });
+    s.addEventListener('mouseout', () => setVal(parseInt(hidden.value)));
+  });
+  setVal(initVal);
+}
+initStars('add-stars', 'add-rating', 3);
+initStars('edit-stars', 'edit-rating', 3);
+
+// ════════════════════════════════════════════════
+//  自定义类别处理
+// ════════════════════════════════════════════════
+function handleCategorySelect(prefix) {
+  const val = document.getElementById(`${prefix}-category`).value;
+  const wrap = document.getElementById(`${prefix}-custom-cat-wrap`);
+  if (val === '__custom__') {
+    wrap.style.display = 'flex';
+    document.getElementById(`${prefix}-custom-cat-input`).focus();
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+async function saveCustomCategory(prefix) {
+  const input = document.getElementById(`${prefix}-custom-cat-input`);
+  const name = input.value.trim();
+  if (!name) { alert('请输入类别名称'); return; }
+  await fetch('/api/categories', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({name})
+  });
+  input.value = '';
+  document.getElementById(`${prefix}-custom-cat-wrap`).style.display = 'none';
+  await loadCategories();
+  document.getElementById(`${prefix}-category`).value = name;
+  showToast(`已添加新类别：${name} ✓`);
+}
+
+// ════════════════════════════════════════════════
+//  用户登录
+// ════════════════════════════════════════════════
+async function loginUser() {
+  const uid = document.getElementById('user-id-input').value.trim();
+  if (!uid) { alert('请输入你的 ID'); return; }
+  const res = await fetch(`/api/user/${encodeURIComponent(uid)}`);
+  const data = await res.json();
+  currentUser = uid;
+  restaurants = data.restaurants || [];
+  document.getElementById('stage-login').style.display = 'none';
+  document.getElementById('stage1').style.display = 'block';
+  renderRestaurantList();
+  renderPanel();
+  setStep(1);
+  if (!data.exists) {
+    showToast(`欢迎，${uid}！已为你创建新账户 🎉`);
+  } else {
+    showToast(`欢迎回来，${uid}！已加载 ${restaurants.length} 家餐厅 👋`);
+  }
+}
+
+// ════════════════════════════════════════════════
+//  餐厅列表渲染
+// ════════════════════════════════════════════════
+const FOOD_EMOJIS = {'白人饭':'🥗','法菜':'🥐','意大利菜':'🍝','西班牙菜':'🥘','广东菜':'🍱',
+  '粉':'🍜','面':'🍜','饭':'🍚','粥':'🥣','江浙菜':'🍵','火锅':'🫕','麻辣烫':'🌶',
+  '东北菜':'🥟','自定义':'🍽'};
+
+function emojiFor(r) {
+  return FOOD_EMOJIS[r.category] || '🍽';
+}
+
+function starsHtml(n) {
+  return '★'.repeat(n) + '☆'.repeat(5 - n);
+}
+
+function renderRestaurantList() {
+  const list = document.getElementById('restaurant-list');
+  if (!restaurants.length) {
+    list.innerHTML = '<div class="empty-state">还没有餐厅，快添加几个吧 🍽</div>';
+    return;
+  }
+  list.innerHTML = restaurants.map(r => `
+    <div class="r-card" id="rc-${r.id}">
+      <span style="font-size:1.4rem">${emojiFor(r)}</span>
+      <div class="r-info">
+        <div class="r-name">${escHtml(r.name)}</div>
+        <div class="r-meta">
+          ${r.category ? `[${escHtml(r.category)}] ` : ''}
+          ${r.distance ? `📍${escHtml(r.distance)} ` : ''}
+          ${r.budget ? `💰${escHtml(r.budget)}` : ''}
+        </div>
+        <div class="r-stars" style="color:#ffd166;font-size:0.85rem">${starsHtml(r.rating||3)}</div>
+      </div>
+      <div class="r-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openEditModal(${r.id})">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRestaurant(${r.id})">🗑</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderPanel() {
+  // 餐厅
+  const pl = document.getElementById('panel-restaurant-list');
+  if (!restaurants.length) {
+    pl.innerHTML = '<div class="empty-state">暂无餐厅</div>';
+  } else {
+    pl.innerHTML = restaurants.map(r => `
+      <div class="mini-card">
+        <div class="mc-info">
+          <div class="mc-name">${emojiFor(r)} ${escHtml(r.name)}</div>
+          <div class="mc-meta">${r.category||''} ${r.distance||''} ${r.budget||''} ${'★'.repeat(r.rating||3)}</div>
+        </div>
+        <div class="mc-actions">
+          <button title="编辑" onclick="openEditModal(${r.id});closePanel()">✏️</button>
+          <button title="删除" onclick="deleteRestaurant(${r.id})">🗑️</button>
+        </div>
+      </div>
+    `).join('');
+  }
+  // 历史
+  loadHistory();
+}
+
+async function loadHistory() {
+  if (!currentUser) return;
+  const res = await fetch(`/api/history/${encodeURIComponent(currentUser)}`);
+  const data = await res.json();
+  const ph = document.getElementById('panel-history-list');
+  if (!data.length) {
+    ph.innerHTML = '<div class="empty-state">暂无记录</div>';
+  } else {
+    ph.innerHTML = data.map(h => `
+      <div class="history-item">
+        <div class="hi-name">🍽 ${escHtml(h.restaurant_name)}</div>
+        <div class="hi-time">${formatDate(h.chosen_at)}</div>
+      </div>
+    `).join('');
+  }
+}
+
+// ════════════════════════════════════════════════
+//  添加餐厅
+// ════════════════════════════════════════════════
+async function addRestaurant() {
+  const name = document.getElementById('add-name').value.trim();
+  if (!name) { alert('请输入餐厅名称'); return; }
+  const catVal = document.getElementById('add-category').value;
+  if (catVal === '__custom__') { alert('请先确认自定义类别名称'); return; }
+  const r = await postRestaurant(name,
+    catVal,
+    document.getElementById('add-distance').value,
+    document.getElementById('add-budget').value,
+    parseInt(document.getElementById('add-rating').value)
+  );
+  restaurants.push(r);
+  renderRestaurantList();
+  renderPanel();
+  document.getElementById('add-name').value = '';
+  showToast(`已添加：${name} ✓`);
+}
+
+async function addBulk() {
+  const raw = document.getElementById('bulk-input').value.trim();
+  if (!raw) { alert('批量输入框为空'); return; }
+  const lines = raw.split('\n').map(s => s.trim()).filter(Boolean);
+  let count = 0;
+  const newCats = new Set();
+  for (const line of lines) {
+    const parts = line.split('/').map(s => s.trim());
+    const name = parts[0];
+    if (!name) continue;
+    const category = parts[1] || '';
+    const distance = parts[2] || '';
+    const budget = parts[3] || '';
+    const rating = Math.min(5, Math.max(1, parseInt(parts[4]) || 3));
+    // 若类别不在内置列表中，注册为自定义类别
+    if (category && !BUILTIN_CATEGORIES.includes(category)) {
+      newCats.add(category);
+    }
+    const r = await postRestaurant(name, category, distance, budget, rating);
+    restaurants.push(r);
+    count++;
+  }
+  // 将新类别写入服务端并刷新下拉
+  if (newCats.size > 0) {
+    await Promise.all([...newCats].map(cat =>
+      fetch('/api/categories', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({name: cat})
+      })
+    ));
+    await loadCategories();
+  }
+  renderRestaurantList();
+  renderPanel();
+  document.getElementById('bulk-input').value = '';
+  showToast(`已批量添加 ${count} 家餐厅 ✓`);
+}
+
+async function postRestaurant(name, category, distance, budget, rating) {
+  const res = await fetch('/api/restaurants', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({user_id: currentUser, name, category, distance, budget, rating})
+  });
+  return await res.json();
+}
+
+// ════════════════════════════════════════════════
+//  删除餐厅
+// ════════════════════════════════════════════════
+async function deleteRestaurant(rid) {
+  if (!confirm('确认删除？')) return;
+  await fetch(`/api/restaurants/${rid}`, {method:'DELETE'});
+  restaurants = restaurants.filter(r => r.id !== rid);
+  renderRestaurantList();
+  renderPanel();
+  showToast('已删除');
+}
+
+// ════════════════════════════════════════════════
+//  编辑 Modal
+// ════════════════════════════════════════════════
+function openEditModal(rid) {
+  const r = restaurants.find(x => x.id === rid);
+  if (!r) return;
+  document.getElementById('edit-rid').value = rid;
+  document.getElementById('edit-name').value = r.name;
+  // 若类别不在当前选项中（新类别），动态插入
+  const catSel = document.getElementById('edit-category');
+  if (r.category && !Array.from(catSel.options).some(o => o.value === r.category)) {
+    const o = new Option(r.category, r.category);
+    catSel.insertBefore(o, catSel.options[catSel.options.length - 1]);
+  }
+  catSel.value = r.category || '';
+  document.getElementById('edit-custom-cat-wrap').style.display = 'none';
+  document.getElementById('edit-distance').value = r.distance || '';
+  document.getElementById('edit-budget').value = r.budget || '';
+  initStars('edit-stars', 'edit-rating', r.rating || 3);
+  document.getElementById('edit-modal-bg').classList.add('show');
+}
+
+function closeEditModal() {
+  document.getElementById('edit-modal-bg').classList.remove('show');
+}
+
+async function saveEdit() {
+  const rid = parseInt(document.getElementById('edit-rid').value);
+  const catVal = document.getElementById('edit-category').value;
+  if (catVal === '__custom__') { alert('请先确认自定义类别名称'); return; }
+  const data = {
+    name: document.getElementById('edit-name').value.trim(),
+    category: catVal,
+    distance: document.getElementById('edit-distance').value,
+    budget: document.getElementById('edit-budget').value,
+    rating: parseInt(document.getElementById('edit-rating').value)
+  };
+  if (!data.name) { alert('名称不能为空'); return; }
+  const res = await fetch(`/api/restaurants/${rid}`, {
+    method: 'PUT',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(data)
+  });
+  const updated = await res.json();
+  const idx = restaurants.findIndex(r => r.id === rid);
+  if (idx !== -1) restaurants[idx] = updated;
+  closeEditModal();
+  renderRestaurantList();
+  renderPanel();
+  showToast('已保存 ✓');
+}
+
+// ════════════════════════════════════════════════
+//  Stage 2: 筛选
+// ════════════════════════════════════════════════
+function goStage1() {
+  document.getElementById('stage2').style.display = 'none';
+  document.getElementById('stage3').style.display = 'none';
+  document.getElementById('stage1').style.display = 'block';
+  setStep(1);
+}
+
+function goStage2() {
+  if (!restaurants.length) { alert('请先添加至少一家餐厅'); return; }
+  document.getElementById('stage1').style.display = 'none';
+  document.getElementById('stage3').style.display = 'none';
+  document.getElementById('stage2').style.display = 'block';
+  buildCategoryFilter();
+  updateFilterCount();
+  setStep(2);
+}
+
+function buildCategoryFilter() {
+  const cats = [...new Set(restaurants.map(r => r.category).filter(Boolean))];
+  const el = document.getElementById('filter-category');
+  el.innerHTML = cats.map(c => `<div class="chip" data-v="${escAttr(c)}" onclick="toggleChip(this,'filter-category')">${escHtml(c)}</div>`).join('');
+  if (!cats.length) el.innerHTML = '<span style="color:var(--muted);font-size:0.85rem">你的餐厅没有填写类别，跳过此项</span>';
+}
+
+function toggleChip(el, _group) {
+  el.classList.toggle('selected');
+  updateFilterCount();
+}
+
+function selectSingle(el, groupId) {
+  document.querySelectorAll(`#${groupId} .chip`).forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  updateFilterCount();
+}
+
+function getFilteredCandidates() {
+  // 排除类别
+  const excludeCats = [...document.querySelectorAll('#filter-category .chip.selected')].map(c => c.dataset.v);
+  // 距离上限
+  const distChip = document.querySelector('#filter-distance .chip.selected');
+  const allowedDist = distChip ? distChip.dataset.v.split(',').filter(Boolean) : [];
+  // 预算
+  const budgetChip = document.querySelector('#filter-budget .chip.selected');
+  const allowedBudget = budgetChip ? budgetChip.dataset.v.split(',').filter(Boolean) : [];
+
+  return restaurants.filter(r => {
+    if (excludeCats.includes(r.category)) return false;
+    if (allowedDist.length && r.distance && !allowedDist.includes(r.distance)) return false;
+    if (allowedBudget.length && r.budget && !allowedBudget.includes(r.budget)) return false;
+    return true;
+  });
+}
+
+function updateFilterCount() {
+  const list = getFilteredCandidates();
+  document.getElementById('filter-count').textContent = `当前符合条件的餐厅：${list.length} 家`;
+}
+
+// ════════════════════════════════════════════════
+//  Stage 3: 随机
+// ════════════════════════════════════════════════
+function goStage3() {
+  candidates = getFilteredCandidates();
+  rejectList = [];
+  document.getElementById('stage2').style.display = 'none';
+  document.getElementById('stage3').style.display = 'block';
+  setStep(3);
+  if (!candidates.length) {
+    document.getElementById('result-card').style.display = 'none';
+    document.getElementById('no-candidates').style.display = 'block';
+    return;
+  }
+  document.getElementById('no-candidates').style.display = 'none';
+  doRoll();
+}
+
+function weightedRandom(list) {
+  const total = list.reduce((s, r) => s + (r.rating || 1), 0);
+  let rand = Math.random() * total;
+  for (const r of list) {
+    rand -= (r.rating || 1);
+    if (rand <= 0) return r;
+  }
+  return list[list.length - 1];
+}
+
+function doRoll() {
+  const pool = candidates.filter(r => !rejectList.includes(r.id));
+  if (!pool.length) {
+    // 所有都拒绝过了，重置
+    rejectList = [];
+    doRoll();
+    return;
+  }
+  document.getElementById('spin-overlay').classList.add('active');
+  document.getElementById('result-card').style.display = 'none';
+  setTimeout(() => {
+    const r = weightedRandom(pool);
+    currentResult = r;
+    document.getElementById('spin-overlay').classList.remove('active');
+    document.getElementById('result-card').style.display = 'block';
+    document.getElementById('res-emoji').textContent = emojiFor(r);
+    document.getElementById('res-name').textContent = r.name;
+    document.getElementById('res-meta').textContent = [
+      r.category, r.distance ? `📍${r.distance}` : '', r.budget ? `💰${r.budget}` : '',
+      '⭐ ' + starsHtml(r.rating || 3)
+    ].filter(Boolean).join('  ');
+    // 动画重置
+    const em = document.getElementById('res-emoji');
+    em.style.animation = 'none';
+    requestAnimationFrame(() => { em.style.animation = ''; });
+  }, 900);
+}
+
+function reroll() {
+  if (currentResult) rejectList.push(currentResult.id);
+  doRoll();
+}
+
+async function confirmChoice() {
+  if (!currentResult) return;
+  await fetch('/api/history', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({user_id: currentUser, restaurant_id: currentResult.id, restaurant_name: currentResult.name})
+  });
+  showToast(`太好了！去吃 ${currentResult.name} 🎉`);
+  loadHistory();
+}
+
+// ════════════════════════════════════════════════
+//  步骤指示
+// ════════════════════════════════════════════════
+function setStep(n) {
+  [1,2,3].forEach(i => {
+    const el = document.getElementById(`step-${i}`);
+    el.classList.remove('active','done');
+    if (i < n) el.classList.add('done');
+    else if (i === n) el.classList.add('active');
+  });
+}
+
+// ════════════════════════════════════════════════
+//  工具函数
+// ════════════════════════════════════════════════
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) { return escHtml(s); }
+
+function formatDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 22px;border-radius:24px;font-size:0.88rem;z-index:999;opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:nowrap';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 2500);
+}
+
+// Enter 键登录
+document.getElementById('user-id-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') loginUser();
+});
+</script>
+</body>
+</html>
